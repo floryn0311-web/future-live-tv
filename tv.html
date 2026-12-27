@@ -1,4 +1,5 @@
-<!doctype html>
+
+    <!doctype html>
 <!-- © 2026 MrFlo · FUTURE LIVE TV · Toate drepturile rezervate -->
 <html lang="ro">
 <head>
@@ -89,12 +90,12 @@ select,button,input,label.ctrl-btn{font:inherit;color:var(--text);background:#0b
 .sub-ticker-add label{color:var(--cyan);border:1px solid rgba(53,229,255,.45)}
 #btnCam{color:#ff6b91;border:1px solid rgba(255,107,145,.55)}
 .sub-ticker-add label:hover,#btnCam:hover{border-color:var(--violet);box-shadow:0 0 12px rgba(193,92,255,.25)}
-.sub-ticker-add,#btnToggleAnunt,#btnStergeAnunt{display:none}
 .footer{text-align:center;color:#506985;font-size:9px;letter-spacing:.2em;margin:12px}
 @media(max-width:850px){.layout{grid-template-columns:1fr 2fr}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.main-screen{min-height:540px}.video{min-height:360px}}
 @media(max-width:600px){.shell{width:94vw;margin:10px auto}.topbar{flex-wrap:wrap}.clock{margin-left:auto}.layout{display:flex;flex-direction:column}.main-screen{order:-1;min-height:460px}.video{min-height:300px}.column{display:grid;grid-template-columns:1fr 1fr}.right{display:grid;grid-template-columns:1fr 1fr}.panel{padding:12px}.ticker{font-size:9px}}
 </style>
-</head><body>
+</head>
+<body>
 <div class="shell">
   <header class="topbar">
     <div><div class="brand">FUTURE<span>LIVE</span> TV</div><div class="kicker">Digital broadcast interface / RO</div></div>
@@ -359,7 +360,6 @@ let idx = 0;
 let rafId = null;
 let camStream = null;
 let eraInRedare = false;
-let tickerArataPret = false;
 
 function setMood(mod) {
   moodEmoji.classList.remove('dancing');
@@ -373,11 +373,11 @@ function setMood(mod) {
   }
 }
 
-function textUrmatoarele() {
+function arataUrmatoarele() {
+  if (!upNextEl) return;
   if (items.length <= 1) {
-    return items.length === 1
-      ? 'URMEAZĂ: ' + items[0].name.replace(/\.[^.]+$/, '')
-      : 'URMEAZĂ: alege muzică sau filme';
+    upNextEl.textContent = items.length === 1 ? 'URMEAZĂ: ' + items[0].name.replace(/\.[^.]+$/, '') : 'URMEAZĂ: alege muzică sau filme';
+    return;
   }
   const cate = Math.min(3, items.length - 1);
   const lista = [];
@@ -386,21 +386,8 @@ function textUrmatoarele() {
     const nume = it.name.replace(/\.[^.]+$/, '');
     lista.push((it.audio ? '♪ ' : '▣ ') + nume);
   }
-  return 'URMEAZĂ: ' + lista.join('   ·   ');
+  upNextEl.textContent = 'URMEAZĂ: ' + lista.join('   ·   ');
 }
-
-function arataUrmatoarele() {
-  if (!upNextEl) return;
-  upNextEl.textContent = tickerArataPret
-    ? 'ANUNȚURI LOCALE: prețul unui anunț este de 2 € / săptămână · scrie-i lui Mrflo în chat'
-    : textUrmatoarele();
-}
-
-arataUrmatoarele();
-setInterval(() => {
-  tickerArataPret = !tickerArataPret;
-  arataUrmatoarele();
-}, 6000);
 
 function esteAudio(file) {
   return file.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac)$/i.test(file.name);
@@ -719,189 +706,9 @@ setInterval(() => {
     }
   }
   arataAnunt();
-}, 4000)
-{
-      key: f.name + '|' + f.size,
-      name: f.name,
-      url: URL.createObjectURL(f),
-      audio: esteAudio(f)
-    }))
-    .filter(it => !existente.has(it.key));
-
-  picker.value = '';
-  if (!noi.length) return;
-
-  const videoNoi = amesteca(noi.filter(x => !x.audio));
-  const audioNoi = amesteca(noi.filter(x => x.audio));
-
-  const amestecate = [];
-  let v = 0;
-  let a = 0;
-  while (a < audioNoi.length || v < videoNoi.length) {
-    for (let k = 0; k < 15 && a < audioNoi.length; k++) {
-      amestecate.push(audioNoi[a++]);
-    }
-    if (v < videoNoi.length) amestecate.push(videoNoi[v++]);
-  }
-
-  const eraGol = items.length === 0;
-  items.push(...amestecate);
-  if (eraGol) ruleaza(0);
-  arataUrmatoarele();
-};
-
-player.onended = () => ruleaza(idx + 1);
-player.onerror = () => { if (items.length) ruleaza(idx + 1); };
-document.getElementById('btnPlay').onclick = () => { if (items.length) ruleaza(idx); };
-document.getElementById('btnStop').onclick = () => {
-  cancelAnimationFrame(rafId);
-  viz.style.display = 'none';
-  stage.classList.remove('playing');
-  setMood('idle');
-  player.pause();
-  player.currentTime = 0;
-};
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') stage.classList.remove('playing');
-  if (e.key === 'ArrowRight' && items.length) ruleaza(idx + 1);
-});
-
-const anunturiLocale = [
-  {
-    titlu: 'MAȘINĂ DE VÂNZARE · Ferrari',
-    descriere: 'Stare foarte bună, întreținută, acte la zi.',
-    pret: 'Negociabil',
-    telefon: '07xx xxx xxx',
-    poze: [
-      'anunturi/ferrari1.jpg',
-      'anunturi/ferrari2.jpg'
-    ]
-  }
-];
-
-const formAnunt = document.getElementById('formAnunt');
-const elAnuntPoza = document.getElementById('anuntPoza');
-const elAnuntTitlu = document.getElementById('anuntTitlu');
-const elAnuntDesc = document.getElementById('anuntDescriere');
-const elAnuntPret = document.getElementById('anuntPret');
-const elAnuntTel = document.getElementById('anuntTel');
-const inPoze = document.getElementById('inPoze');
-const nrPoze = document.getElementById('nrPoze');
-let pozeTemp = [];
-
-let idxAnunt = 0;
-let idxPoza = 0;
-let startAnunt = Date.now();
-
-function arataAnunt() {
-  if (!anunturiLocale.length) return;
-  const a = anunturiLocale[idxAnunt];
-  elAnuntTitlu.textContent = a.titlu;
-  elAnuntDesc.textContent = a.descriere;
-  elAnuntPret.textContent = a.pret ? 'Preț: ' + a.pret : '';
-  elAnuntTel.textContent = a.telefon ? 'Tel: ' + a.telefon : '';
-
-  if (a.poze && a.poze.length) {
-    idxPoza = idxPoza % a.poze.length;
-    elAnuntPoza.src = a.poze[idxPoza];
-    elAnuntPoza.style.display = 'block';
-  } else {
-    elAnuntPoza.style.display = 'none';
-  }
-}
-
-elAnuntPoza.onerror = () => {
-  elAnuntPoza.style.display = 'none';
-};
-
-document.getElementById('btnToggleAnunt').onclick = () => {
-  formAnunt.style.display = formAnunt.style.display === 'none' ? 'block' : 'none';
-};
-
-inPoze.onchange = () => {
-  Array.from(inPoze.files).forEach(f => pozeTemp.push(URL.createObjectURL(f)));
-  inPoze.value = '';
-  nrPoze.textContent = pozeTemp.length + ' poze selectate';
-};
-
-document.getElementById('btnSalveazaAnunt').onclick = () => {
-  const titlu = document.getElementById('inTitlu').value.trim();
-  const descriere = document.getElementById('inDesc').value.trim();
-  const pret = document.getElementById('inPret').value.trim();
-  const telefon = document.getElementById('inTel').value.trim();
-  if (!titlu) return;
-
-  anunturiLocale.unshift({ titlu, descriere, pret, telefon, poze: pozeTemp.slice() });
-  pozeTemp = [];
-  nrPoze.textContent = '0 poze selectate';
-  document.getElementById('inTitlu').value = '';
-  document.getElementById('inDesc').value = '';
-  document.getElementById('inPret').value = '';
-  document.getElementById('inTel').value = '';
-  formAnunt.style.display = 'none';
-
-  idxAnunt = 0;
-  idxPoza = 0;
-  startAnunt = Date.now();
-  arataAnunt();
-};
-
-document.getElementById('btnStergeAnunt').onclick = () => {
-  if (!anunturiLocale.length) return;
-  const [sters] = anunturiLocale.splice(idxAnunt, 1);
-  (sters.poze || []).forEach(src => {
-    if (src.startsWith('blob:')) URL.revokeObjectURL(src);
-  });
-  idxPoza = 0;
-  startAnunt = Date.now();
-  if (!anunturiLocale.length) {
-    elAnuntTitlu.textContent = 'Niciun anunț activ';
-    elAnuntDesc.textContent = 'Apasă „＋ Adaugă” pentru a publica un anunț nou.';
-    elAnuntPret.textContent = '';
-    elAnuntTel.textContent = '';
-    elAnuntPoza.style.display = 'none';
-    return;
-  }
-  idxAnunt = idxAnunt % anunturiLocale.length;
-  arataAnunt();
-};
-
-document.getElementById('anuntPrev').onclick = () => {
-  if (!anunturiLocale.length) return;
-  const poze = anunturiLocale[idxAnunt].poze || [];
-  if (!poze.length) return;
-  idxPoza = (idxPoza - 1 + poze.length) % poze.length;
-  arataAnunt();
-};
-
-document.getElementById('anuntNext').onclick = () => {
-  if (!anunturiLocale.length) return;
-  const poze = anunturiLocale[idxAnunt].poze || [];
-  if (!poze.length) return;
-  idxPoza = (idxPoza + 1) % poze.length;
-  arataAnunt();
-};
-
-arataAnunt();
-setInterval(() => {
-  if (!anunturiLocale.length) return;
-  if (Date.now() - startAnunt >= 60000) {
-    startAnunt = Date.now();
-    idxPoza = 0;
-    idxAnunt = (idxAnunt + 1) % anunturiLocale.length;
-  } else {
-    const poze = anunturiLocale[idxAnunt].poze || [];
-    if (poze.length > 1) {
-      idxPoza = (idxPoza + 1) % poze.length;
-    }
-  }
-  arataAnunt();
 }, 4000);
-
-const CHAT_HTTP = location.protocol.startsWith('http') ? location.origin : 'http://localhost:3000';
-const CHAT_WS = location.protocol.startsWith('http')
-  ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
-  : 'ws://localhost:3000';
+const CHAT_HTTP = 'http://localhost:3000';
+const CHAT_WS = 'ws://localhost:3000';
 const emoticons = {
   ':)': '😊', ':D': '😄', ';)': '😉', ':P': '😜', 'xD': '🤣', ':love:': '😍',
   ':kiss:': '😘', ':cool:': '😎', ':(': '😢', ':cry:': '😭', ':mad:': '😡', ':shock:': '😱',
@@ -924,19 +731,6 @@ let activeTab = 'public';
 let publicItems = [];
 const pmThreads = new Map();
 const unreadTabs = new Set();
-
-function updateOwnerControls() {
-  const isOwner = myRole === 'owner';
-  const bottomBar = document.querySelector('.sub-ticker-add');
-  const addAnunt = document.getElementById('btnToggleAnunt');
-  const delAnunt = document.getElementById('btnStergeAnunt');
-  const formAnuntEl = document.getElementById('formAnunt');
-  if (bottomBar) bottomBar.style.display = isOwner ? 'flex' : 'none';
-  if (addAnunt) addAnunt.style.display = isOwner ? 'inline-block' : 'none';
-  if (delAnunt) delAnunt.style.display = isOwner ? 'inline-block' : 'none';
-  if (!isOwner && formAnuntEl) formAnuntEl.style.display = 'none';
-}
-updateOwnerControls();
 
 Object.values(emoticons).forEach(ch => {
   const b = document.createElement('button');
@@ -1080,9 +874,6 @@ function renderMsgs() {
 }
 
 function showAuth(message) {
-  myRole = 'user';
-  myName = '';
-  updateOwnerControls();
   authPane.style.display = 'flex';
   chatPane.style.display = 'none';
   btnOut.style.display = 'none';
@@ -1109,7 +900,6 @@ function connectChat(token) {
       if (data.me) {
         myRole = data.me.role;
         myName = data.me.username;
-        updateOwnerControls();
       }
       publicItems = (data.items || []).map(x => ({ ...x, kind: 'chat' }));
       if (data.pms) {
@@ -1148,7 +938,8 @@ function connectChat(token) {
       } else {
         unreadTabs.add(key);
         renderTabs();
-      }} else if (data.type === 'sys') {
+      }
+    } else if (data.type === 'sys') {
       const item = { kind: 'sys', text: data.text, created_at: data.created_at };
       publicItems.push(item);
       if (activeTab === 'public') appendRow(item);
@@ -1192,7 +983,6 @@ async function chatAuth(endpoint) {
     }
     myRole = data.role || 'user';
     myName = data.username || '';
-    updateOwnerControls();
     localStorage.setItem('chatToken', data.token);
     connectChat(data.token);
   } catch {
@@ -1237,5 +1027,4 @@ if (savedToken) connectChat(savedToken);
 </script>
 </body>
 </html>
-    
 
