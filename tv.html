@@ -719,10 +719,8 @@ setInterval(() => {
     }
   }
   arataAnunt();
-}, 4000)picker.onchange = () => {
-  const existente = new Set(items.map(it => it.key));
-  const noi = Array.from(picker.files)
-    .map(f => ({
+}, 4000)
+{
       key: f.name + '|' + f.size,
       name: f.name,
       url: URL.createObjectURL(f),
