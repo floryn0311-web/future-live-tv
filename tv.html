@@ -215,40 +215,234 @@ select,button,input,label.ctrl-btn{font:inherit;color:var(--text);background:#0b
   </main>
 
   <div class="ticker"><strong>◈</strong><div class="ticker-track"><span id="upNext">URMEAZĂ: alege muzică sau filme</span></div></div>
+<body>
+<div class="box">
+  <div class="head">
+    <span>◈ FUTURE LIVE CHAT</span>
+    <button id="btnOut" type="button" style="display:none;padding:3px 8px;font-size:11px;">Ieșire</button>
+  </div>
 
-  <section class="chat-box">
-    <div class="chat-head">
-      <span>◈ FUTURE LIVE CHAT</span>
-      <button id="btnOut" type="button" style="display:none;padding:3px 8px;font-size:11px;cursor:pointer;">Ieșire</button>
+  <div id="authPane">
+    <input id="userIn" placeholder="Nume (ex: MrFlo)">
+    <input id="passIn" type="password" placeholder="Parolă">
+    <label style="font-size:12px;color:#91a9c5;display:flex;align-items:center;justify-content:space-between;">
+      Culoare nume <input id="colorIn" type="color" value="#35e5ff" style="padding:2px;height:30px;width:54px;">
+    </label>
+    <div style="display:flex;gap:6px;">
+      <button id="btnLogin" type="button" style="flex:1;">Intră</button>
+      <button id="btnReg" type="button" style="flex:1;">Cont nou</button>
     </div>
-    <div id="authPane">
-      <input id="userIn" placeholder="Nume (ex: Mrflo)">
-      <input id="passIn" type="password" placeholder="Parolă">
-      <label style="font-size:12px;color:#91a9c5;display:flex;align-items:center;justify-content:space-between;">
-        Culoare nume <input id="colorIn" type="color" value="#35e5ff" style="padding:2px;height:30px;width:54px;">
-      </label>
-      <div style="display:flex;gap:6px;">
-        <button id="btnLogin" type="button" style="flex:1;cursor:pointer;">Intră</button>
-        <button id="btnReg" type="button" style="flex:1;cursor:pointer;">Cont nou</button>
+    <div id="err"></div>
+  </div>
+
+  <div id="chatPane">
+    <div class="main">
+      <div id="msgs"></div>
+      <div class="bar">
+        <input id="msgIn" maxlength="300" placeholder="Mesaj sau /pm nume mesaj">
+        <button id="btnSend" type="button">Trimite</button>
       </div>
-      <div id="chatErr"></div>
     </div>
-    <div id="chatPane">
-      <div class="chat-main">
-        <div id="tabs"></div>
-        <div id="msgs"></div>
-        <div id="emojiBar"></div>
-        <div class="chat-bar">
-          <input id="msgIn" maxlength="300" placeholder="Scrie un mesaj...">
-          <button id="btnSend" type="button" style="cursor:pointer;">Trimite</button>
-        </div>
-      </div>
-      <aside class="chat-users">
-        <b>ONLINE (<span id="uCount">0</span>)</b>
-        <div id="uList"></div>
-      </aside>
-    </div>
-  </section>
+    <aside class="users">
+      <b>ONLINE (<span id="uCount">0</span>)</b>
+      <div id="uList"></div>
+    </aside>
+  </div>
+</div>
+<script>
+const emoticons = { ':)': '😊', ':D': '😄', '<3': '❤️', ':cool:': '😎', ':fire:': '🔥' };
+const msgs = document.getElementById('msgs');
+const authPane = document.getElementById('authPane');
+const chatPane = document.getElementById('chatPane');
+const msgIn = document.getElementById('msgIn');
+const btnOut = document.getElementById('btnOut');
+const errEl = document.getElementById('err');
+let ws = null;
+let myRole = 'user';
+
+function badge(role) {
+  if (role === 'owner') return '★ ';
+  if (role === 'admin') return '◆ ';
+  return '';
+}
+
+function formatText(t) {
+  return t.replace(/(:D|:\)|<3|:cool:|:fire:)/g, m => emoticons[m] || m);
+}
+
+function addMsg(m) {
+  const row = document.createElement('div');
+  row.className = 'msg';
+  if (m.id) row.dataset.id = String(m.id);
+  const tm = document.createElement('span');
+  tm.className = 'time';
+  tm.textContent = new Date(m.created_at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const nick = document.createElement('strong');
+  nick.style.color = m.color || '#35e5ff';
+  nick.textContent = badge(m.role) + m.username + ': ';
+  const txt = document.createElement('span');
+  txt.textContent = formatText(m.text);
+  row.append(tm, nick, txt);
+
+  if ((myRole === 'owner' || myRole === 'admin') && m.id) {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'del';
+    del.textContent = '✕';
+    del.title = 'Șterge mesajul';
+    del.onclick = () => {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'delete_msg', id: m.id }));
+      }
+    };
+    row.appendChild(del);
+  }
+
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addPm(m) {
+  const row = document.createElement('div');
+  row.className = 'msg pm';
+  const tm = document.createElement('span');
+  tm.className = 'time';
+  tm.textContent = new Date(m.created_at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const lbl = document.createElement('strong');
+  lbl.style.color = '#c15cff';
+  lbl.textContent = `[PRIVAT ${m.from_user} -> ${m.to_user}] `;
+  const txt = document.createElement('span');
+  txt.textContent = formatText(m.text);
+  row.append(tm, lbl, txt);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addSys(text, ts) {
+  const row = document.createElement('div');
+  row.className = 'msg sys';
+  const tm = document.createElement('span');
+  tm.className = 'time';
+  tm.textContent = new Date(ts || Date.now()).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const txt = document.createElement('span');
+  txt.textContent = '* ' + text;
+  row.append(tm, txt);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showAuth(message) {
+  authPane.style.display = 'flex';
+  chatPane.style.display = 'none';
+  btnOut.style.display = 'none';
+  if (message) errEl.textContent = message;
+}
+
+function connect(token) {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'auth', token }));
+    authPane.style.display = 'none';
+    chatPane.style.display = 'flex';
+    btnOut.style.display = 'inline-block';
+  };
+  ws.onmessage = e => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'auth_error') {
+      localStorage.removeItem('chatToken');
+      showAuth('Sesiunea a expirat. Intră din nou.');
+    } else if (data.type === 'kicked') {
+      localStorage.removeItem('chatToken');
+      showAuth(data.reason || 'Ai fost scos de pe chat.');
+    } else if (data.type === 'history') {
+      if (data.me) myRole = data.me.role;
+      msgs.innerHTML = '';
+      data.items.forEach(addMsg);
+      (data.pms || []).forEach(addPm);
+    } else if (data.type === 'chat') {
+      addMsg(data);
+    } else if (data.type === 'delete_msg') {
+      const el = msgs.querySelector(`.msg[data-id="${data.id}"]`);
+      if (el) el.remove();
+    } else if (data.type === 'pm') {
+      addPm(data);
+    } else if (data.type === 'sys') {
+      addSys(data.text, data.created_at);
+    } else if (data.type === 'users') {
+      document.getElementById('uCount').textContent = data.list.length;
+      const box = document.getElementById('uList');
+      box.innerHTML = '';
+      data.list.forEach(u => {
+        const d = document.createElement('div');
+        d.className = 'u';
+        d.style.color = u.color;
+        d.title = 'Click pentru mesaj privat';
+        d.textContent = (badge(u.role) || '● ') + u.username;
+        d.onclick = () => {
+          msgIn.value = `/pm ${u.username} `;
+          msgIn.focus();
+        };
+        box.appendChild(d);
+      });
+    }
+  };
+}
+
+async function auth(endpoint) {
+  errEl.textContent = '';
+  const r = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: document.getElementById('userIn').value,
+      password: document.getElementById('passIn').value,
+      color: document.getElementById('colorIn').value
+    })
+  });
+  const data = await r.json();
+  if (!r.ok) {
+    errEl.textContent = data.error || 'Eroare la logare.';
+    return;
+  }
+  myRole = data.role || 'user';
+  localStorage.setItem('chatToken', data.token);
+  connect(data.token);
+}
+
+function sendMsg() {
+  const text = msgIn.value.trim();
+  if (!text || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: 'chat', text }));
+  msgIn.value = '';
+}
+
+document.getElementById('btnLogin').onclick = () => auth('/api/login');
+document.getElementById('btnReg').onclick = () => auth('/api/register');
+document.getElementById('btnSend').onclick = sendMsg;
+msgIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendMsg();
+});
+document.getElementById('passIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') auth('/api/login');
+});
+btnOut.onclick = async () => {
+  const token = localStorage.getItem('chatToken');
+  localStorage.removeItem('chatToken');
+  await fetch('/api/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token })
+  }).catch(() => {});
+  if (ws) ws.close();
+  showAuth('');
+};
+
+const savedToken = localStorage.getItem('chatToken');
+if (savedToken) connect(savedToken);
+</script>
+</body>
+  
 
   <div class="sub-ticker-add">
     <label for="picker">＋ Adaugă muzică / filme</label>
